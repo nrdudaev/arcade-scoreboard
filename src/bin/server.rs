@@ -43,11 +43,22 @@ async fn process(mut socket: TcpStream, tx: mpsc::Sender<(String, mpsc::Sender<S
     let mut stdout = io::stdout();
     stdout.write_all(format!("player {} connected\n", player_id).as_bytes()).await;
     loop {
-        let n = socket.read(&mut buf).await.unwrap();
-        if n == 0 {
-            stdout.write_all(format!("Player {player_id} left the game.\n").as_bytes()).await;
-            break;
-        }
+        let res = socket.read(&mut buf).await;
+        let n = match res {
+            Ok(n) => {
+                if n == 0 {
+                    stdout.write_all(format!("Player {player_id} left the game.\n").as_bytes()).await;
+                    break;
+                } else {
+                    n
+                }
+            },
+            Err(e) => {
+                stdout.write_all(format!("Player {player_id} left the game.\n").as_bytes()).await;
+                break;
+            },
+        };
+
         let entry = from_utf8(&buf[0..n]).unwrap().to_string();
         let (tx_scb, mut rx_scb) = mpsc::channel::<String>(1024);
 
